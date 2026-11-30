@@ -67,7 +67,7 @@ AudioMixerGroupController:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: Amb
+  m_Name: Music
   m_AudioMixer: {fileID: 24100000}
   m_GroupID: 123b0d55ed977034fb4cab14861ce57c
   m_Children: []
