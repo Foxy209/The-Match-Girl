@@ -1,10 +1,6 @@
 using UnityEngine;
 
-/// <summary>
-/// Перемещает игрока в точку. Два способа использования:
-/// 1) вызвать Teleport() из UnityEvent (например, из TriggerZone);
-/// 2) включить Teleport On Enable: тогда телепорт происходит, когда объект с этим скриптом включают.
-/// </summary>
+
 public class TeleportPlayer : MonoBehaviour
 {
     [SerializeField] private Transform player;
@@ -19,8 +15,7 @@ public class TeleportPlayer : MonoBehaviour
     public void Teleport()
     {
         if (player == null || destination == null) return;
-
-        // CharacterController перебивает ручное перемещение, поэтому его на момент переноса выключаем
+        
         CharacterController cc = player.GetComponent<CharacterController>();
         if (cc != null) cc.enabled = false;
 

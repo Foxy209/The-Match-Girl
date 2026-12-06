@@ -2,13 +2,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
 
-/// <summary>
-/// Универсальная зона. Заменяет TriggerEnter и TriggerUsing_on_E.
-/// Режим OnEnter: срабатывает, когда игрок вошёл в зону.
-/// Режим OnKeyPress: показывает подсказку и срабатывает по кнопке (по умолчанию E).
-/// Что именно происходит, настраивается в списке On Activated прямо в Inspector.
-/// На объекте должен быть Collider с галочкой Is Trigger.
-/// </summary>
+
 [RequireComponent(typeof(Collider))]
 public class TriggerZone : MonoBehaviour
 {
@@ -21,18 +15,18 @@ public class TriggerZone : MonoBehaviour
     [SerializeField] private bool oneShot = true;
 
     [Header("Подсказка (для режима нажатия)")]
-    [SerializeField] private GameObject promptUI;     // общий объект подсказки на Canvas
-    [SerializeField] private TMP_Text promptText;     // необязательно: текст внутри подсказки
+    [SerializeField] private GameObject promptUI;    
+    [SerializeField] private TMP_Text promptText;     
     [SerializeField] private string promptMessage = "Use";
 
     [Header("Звук (необязательно)")]
     [SerializeField] private AudioSource audioSource;
-    [SerializeField] private AudioClip clip;          // если пусто, играет клип из самого AudioSource
+    [SerializeField] private AudioClip clip;          
 
     [Header("Что произойдёт")]
     [SerializeField] private UnityEvent onActivated;
 
-    private int insideCount;    // игрок может состоять из нескольких коллайдеров
+    private int insideCount;    
     private bool used;
 
     private bool Inside => insideCount > 0;
@@ -79,7 +73,6 @@ public class TriggerZone : MonoBehaviour
         if (oneShot)
         {
             used = true;
-            // выключаем только зону, сам объект и его звук остаются
             foreach (Collider c in GetComponents<Collider>()) c.enabled = false;
             insideCount = 0;
         }
