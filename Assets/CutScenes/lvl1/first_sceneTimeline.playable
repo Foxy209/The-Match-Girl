@@ -2587,7 +2587,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c9522b6eb7002f5449d4d1d197300d95, type: 3}
   m_Name: SubtitleClip
   m_EditorClassIdentifier: Assembly-CSharp::SubtitleClip
-  text: Okay... I should check the fuse box
+  text: Okay. I should check the fuse box
 --- !u!114 &-2540687104657448086
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -3370,7 +3370,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c9522b6eb7002f5449d4d1d197300d95, type: 3}
   m_Name: SubtitleClip
   m_EditorClassIdentifier: Assembly-CSharp::SubtitleClip
-  text: No way... The whole street's out?
+  text: No way. The whole street's out?
 --- !u!114 &-669623864899974637
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -3383,7 +3383,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c9522b6eb7002f5449d4d1d197300d95, type: 3}
   m_Name: SubtitleClip
   m_EditorClassIdentifier: Assembly-CSharp::SubtitleClip
-  text: What? ...Seriously?
+  text: What? Seriously?
 --- !u!114 &11400000
 MonoBehaviour:
   m_ObjectHideFlags: 0
