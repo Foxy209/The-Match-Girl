@@ -19,6 +19,35 @@ public class MonsterChaser : MonoBehaviour
     [SerializeField] private float fleeSpeed = 7f;
     [SerializeField] private float repathInterval = 0.2f;
 
+    [Header("Несколько монстров")]
+    [SerializeField] private bool spreadAroundTarget = true;
+
+    [Header("Засада (как призраки в Pac-Man)")]
+    [SerializeField] private bool ambush = false;
+    [SerializeField] private float ambushDistance = 8f;
+    [SerializeField] private float ambushDisableDistance = 7f;
+    [SerializeField] private float ambushArriveDistance = 3f;
+
+    [Header("Сложность: догоняет со спины")]
+    [SerializeField] private bool catchUpFromBehind = true;
+    [SerializeField] private Transform viewer;
+    [SerializeField] private float catchUpSpeed = 8f;
+    [SerializeField] private float seenSpeed = 4f;
+    [SerializeField] private float slowDownDistance = 9f;
+    [SerializeField] private float matchDistance = 3.5f;
+    [SerializeField] private float closeSpeed = 4f;
+    [SerializeField] private float speedChangeRate = 6f;
+    [SerializeField] private float viewAngle = 70f;
+    [SerializeField] private float noticeDistance = 30f;
+    [SerializeField] private LayerMask sightBlockers = ~0;
+
+    [Header("Анимация под скорость")]
+    [SerializeField] private float runAnimNaturalSpeed = 5.5f;
+    [SerializeField] private float crawlAnimNaturalSpeed = 1.3f;
+
+    [Header("Звук")]
+    [SerializeField] private MonsterAudio monsterAudio;
+
     [Header("Поимка")]
     [SerializeField] private float catchDistance = 1.4f;
     [SerializeField] private UnityEvent onCaught;
@@ -31,7 +60,7 @@ public class MonsterChaser : MonoBehaviour
     [SerializeField] private float recoverTime = 3f;
     [SerializeField] private Transform homePoint;
 
-    [Header("Анимации")]
+    [Header("Анимации (имена состояний в Animator Controller)")]
     [SerializeField] private Animator animator;
     [SerializeField] private string idleState = "Idle";
     [SerializeField] private string runState = "Run";
@@ -44,6 +73,14 @@ public class MonsterChaser : MonoBehaviour
     private State state = State.Inactive;
     private Vector3 homePosition;
     private float defaultStoppingDistance;
+    private float approachAngle;
+    
+    private Vector3 lastTargetPos;
+    private float lastTrackTime;
+    private Vector3 targetMoveDir = Vector3.forward;
+    private Vector3 ambushPoint;
+    private bool hasAmbushPoint;
+    private bool seen;
 
     private float repathTimer;
     private float lightTimer;
@@ -67,6 +104,14 @@ public class MonsterChaser : MonoBehaviour
         defaultStoppingDistance = Mathf.Max(0.1f, catchDistance * 0.8f);
         agent.stoppingDistance = defaultStoppingDistance;
         agent.angularSpeed = Mathf.Max(agent.angularSpeed, 540f);
+        
+        agent.obstacleAvoidanceType = ObstacleAvoidanceType.HighQualityObstacleAvoidance;
+        agent.avoidancePriority = Random.Range(30, 70);
+        approachAngle = Random.Range(0f, 360f);
+
+        agent.acceleration = Mathf.Max(agent.acceleration, 16f);  
+        if (viewer == null && Camera.main != null) viewer = Camera.main.transform;
+        if (monsterAudio == null) monsterAudio = GetComponent<MonsterAudio>();
     }
 
     private void Start()
@@ -74,14 +119,13 @@ public class MonsterChaser : MonoBehaviour
         if (activeOnStart) Activate();
         else Play(idleState);
     }
-
+    
     
     public void Activate()
     {
         if (state == State.Caught) return;
         BeginChase();
     }
-
     
     public void Deactivate()
     {
@@ -91,7 +135,6 @@ public class MonsterChaser : MonoBehaviour
     }
 
     public void SetTarget(Transform newTarget) { target = newTarget; }
-
     
 
     private void Update()
@@ -121,9 +164,10 @@ public class MonsterChaser : MonoBehaviour
                 if (stateTimer <= 0f) BeginChase();
                 break;
         }
-    }
 
-   
+        UpdateAnimSpeed();
+    }
+    
 
     private void BeginChase()
     {
@@ -131,8 +175,11 @@ public class MonsterChaser : MonoBehaviour
         litAccumulated = 0f;
         repathTimer = 0f;
 
+        if (target != null) lastTargetPos = target.position;
+        lastTrackTime = Time.time;
+
         agent.isStopped = false;
-        agent.stoppingDistance = defaultStoppingDistance;
+        agent.stoppingDistance = spreadAroundTarget ? 0.1f : defaultStoppingDistance;
         agent.speed = crawl ? crawlSpeed : runSpeed;
 
         Play(crawl ? crawlState : runState);
@@ -144,12 +191,53 @@ public class MonsterChaser : MonoBehaviour
         if (repathTimer <= 0f)
         {
             repathTimer = repathInterval;
-            if (agent.isOnNavMesh) agent.SetDestination(target.position);
+            TrackTargetMotion();
+            seen = IsSeenByPlayer();
+            if (agent.isOnNavMesh) agent.SetDestination(ChaseDestination());
         }
 
         Vector3 flat = target.position - transform.position;
         flat.y = 0f;
-        if (flat.magnitude <= catchDistance) Catch(flat);
+        float distance = flat.magnitude;
+
+        UpdateSpeed(dt, distance);
+
+        if (distance <= catchDistance) Catch(flat);
+    }
+    
+    private void UpdateSpeed(float dt, float distance)
+    {
+        if (crawl || !catchUpFromBehind)
+        {
+            agent.speed = crawl ? crawlSpeed : runSpeed;
+            return;
+        }
+
+        float desired = seen ? seenSpeed : catchUpSpeed;
+
+        if (distance < slowDownDistance)
+        {
+            float t = Mathf.InverseLerp(matchDistance, slowDownDistance, distance);
+            desired = Mathf.Lerp(closeSpeed, desired, t);
+        }
+
+        agent.speed = Mathf.MoveTowards(agent.speed, desired, speedChangeRate * dt);
+    }
+
+    private bool IsSeenByPlayer()
+    {
+        if (viewer == null) return false;
+
+        Vector3 point = lightCheckPoint != null ? lightCheckPoint.position : transform.position + Vector3.up;
+        Vector3 toMonster = point - viewer.position;
+        if (toMonster.magnitude > noticeDistance) return false;
+        if (Vector3.Angle(viewer.forward, toMonster) > viewAngle * 0.5f) return false;
+
+        if (Physics.Linecast(viewer.position, point, out RaycastHit hit, sightBlockers, QueryTriggerInteraction.Ignore))
+        {
+            if (!hit.transform.IsChildOf(transform)) return false;
+        }
+        return true;
     }
 
     private void BeginFlinch()
@@ -199,6 +287,78 @@ public class MonsterChaser : MonoBehaviour
         Play(attackState);
         onCaught.Invoke();
     }
+    
+    private Vector3 ChaseDestination()
+    {
+        hasAmbushPoint = false;
+
+        if (ambush && TryGetAmbushPoint(out Vector3 ahead))
+        {
+            ambushPoint = ahead;
+            hasAmbushPoint = true;
+            return ahead;
+        }
+
+        if (!spreadAroundTarget) return target.position;
+
+        Vector3 offset = Quaternion.Euler(0f, approachAngle, 0f) * Vector3.forward * (catchDistance * 0.6f);
+        Vector3 wanted = target.position + offset;
+
+        return NavMesh.SamplePosition(wanted, out NavMeshHit hit, 1.5f, NavMesh.AllAreas)
+            ? hit.position
+            : target.position;
+    }
+    
+    private void TrackTargetMotion()
+    {
+        float dt = Mathf.Max(Time.time - lastTrackTime, 0.0001f);
+        lastTrackTime = Time.time;
+
+        Vector3 delta = target.position - lastTargetPos;
+        delta.y = 0f;
+        lastTargetPos = target.position;
+
+        Vector3 dir;
+        if (delta.magnitude / dt > 0.3f)
+        {
+            dir = delta.normalized;               
+        }
+        else
+        {
+            dir = target.forward;                 
+            dir.y = 0f;
+            dir = dir.sqrMagnitude > 0.001f ? dir.normalized : targetMoveDir;
+        }
+
+        Vector3 blended = Vector3.Slerp(targetMoveDir, dir, 0.4f);
+        targetMoveDir = blended.sqrMagnitude > 0.01f ? blended.normalized : dir;
+    }
+    
+    private bool TryGetAmbushPoint(out Vector3 point)
+    {
+        point = default;
+
+        Vector3 flatToTarget = target.position - transform.position;
+        flatToTarget.y = 0f;
+        if (flatToTarget.magnitude <= ambushDisableDistance) return false;
+        
+        if (!NavMesh.SamplePosition(target.position, out NavMeshHit startHit, 2f, NavMesh.AllAreas)) return false;
+
+        Vector3 start = startHit.position;
+        Vector3 end = start + targetMoveDir * ambushDistance;
+        
+        if (NavMesh.Raycast(start, end, out NavMeshHit edge, NavMesh.AllAreas)) end = edge.position;
+
+        if (Vector3.Distance(start, end) < 2f) return false;   
+
+        if (!NavMesh.SamplePosition(end, out NavMeshHit snapped, 2f, NavMesh.AllAreas)) return false;
+
+        
+        if (Vector3.Distance(transform.position, snapped.position) <= ambushArriveDistance) return false;
+
+        point = snapped.position;
+        return true;
+    }
 
     
 
@@ -238,15 +398,47 @@ public class MonsterChaser : MonoBehaviour
 
     private void Play(string stateName)
     {
-        if (animator == null || string.IsNullOrEmpty(stateName) || stateName == currentAnim) return;
+        if (string.IsNullOrEmpty(stateName) || stateName == currentAnim) return;
 
         currentAnim = stateName;
+        UpdateGait(stateName);
+
+        if (animator == null) return;
+        if (stateName != runState && stateName != crawlState) animator.speed = 1f;   
         animator.CrossFadeInFixedTime(stateName, animFade);
+    }
+
+    
+    private void UpdateAnimSpeed()
+    {
+        if (animator == null) return;
+        if (currentAnim != runState && currentAnim != crawlState) return;
+
+        float natural = currentAnim == crawlState ? crawlAnimNaturalSpeed : runAnimNaturalSpeed;
+        if (natural <= 0.01f) return;
+
+        animator.speed = Mathf.Clamp(agent.velocity.magnitude / natural, 0.5f, 1.8f);
+    }
+
+    private void UpdateGait(string stateName)
+    {
+        if (monsterAudio == null) return;
+
+        if (stateName == runState) monsterAudio.SetGait(MonsterAudio.Gait.Run);
+        else if (stateName == crawlState) monsterAudio.SetGait(MonsterAudio.Gait.Crawl);
+        else monsterAudio.SetGait(MonsterAudio.Gait.Idle);
     }
 
     private void OnDrawGizmosSelected()
     {
         Gizmos.color = Color.red;
         Gizmos.DrawWireSphere(transform.position, catchDistance);
+
+        if (Application.isPlaying && hasAmbushPoint)
+        {
+            Gizmos.color = Color.cyan;
+            Gizmos.DrawWireSphere(ambushPoint, 0.5f);
+            Gizmos.DrawLine(transform.position, ambushPoint);
+        }
     }
 }

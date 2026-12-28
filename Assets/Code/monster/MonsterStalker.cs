@@ -3,7 +3,6 @@ using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.Events;
 
-
 [RequireComponent(typeof(NavMeshAgent))]
 public class MonsterStalker : MonoBehaviour
 {
@@ -46,6 +45,7 @@ public class MonsterStalker : MonoBehaviour
     [SerializeField] private float lightOutDelay = 0.4f;
     [SerializeField] private float runSpeed = 5.5f;
     [SerializeField] private float catchDistance = 1.4f;
+    [SerializeField] private bool spreadAroundTarget = true;
     [SerializeField] private UnityEvent onCaught;
 
     [Header("Анимации (имена состояний в Animator Controller)")]
@@ -59,6 +59,13 @@ public class MonsterStalker : MonoBehaviour
     [SerializeField] private string attackState = "Attack";         // st_attack1
     [SerializeField] private float animFade = 0.15f;
 
+    [Header("Анимация под скорость")]
+    [SerializeField] private float runAnimNaturalSpeed = 5.5f;
+    [SerializeField] private float crawlAnimNaturalSpeed = 1.3f;
+
+    [Header("Звук")]
+    [SerializeField] private MonsterAudio monsterAudio;
+
     private const float TickInterval = 0.1f;
 
     private NavMeshAgent agent;
@@ -66,8 +73,10 @@ public class MonsterStalker : MonoBehaviour
     private AfterStandUp afterStandUp = AfterStandUp.Stand;
     private Vector3 homePosition;
     private float defaultStoppingDistance;
+    private float approachAngle;
     private string currentAnim;
-    
+
+ 
     private float tickTimer;
     private float distance;
     private bool seen;
@@ -76,7 +85,8 @@ public class MonsterStalker : MonoBehaviour
     private float unseenTimer;
     private Vector3 lastPlayerPos;
     private Vector3 behindDir;
-    
+
+
     private float repathTimer;
     private float stateTimer;
     private float lightOutTimer;
@@ -98,7 +108,10 @@ public class MonsterStalker : MonoBehaviour
         homePosition = transform.position;
         defaultStoppingDistance = Mathf.Max(0.1f, catchDistance * 0.8f);
         agent.angularSpeed = Mathf.Max(agent.angularSpeed, 360f);
-        agent.avoidancePriority = Random.Range(30, 70);   // чтобы монстры обходили друг друга, а не застревали
+        agent.avoidancePriority = Random.Range(30, 70);   
+        agent.obstacleAvoidanceType = ObstacleAvoidanceType.HighQualityObstacleAvoidance;
+        approachAngle = Random.Range(0f, 360f);
+        if (monsterAudio == null) monsterAudio = GetComponent<MonsterAudio>();
     }
 
     private void OnEnable() { if (!All.Contains(this)) All.Add(this); }
@@ -156,6 +169,8 @@ public class MonsterStalker : MonoBehaviour
             case State.ToCrawl: UpdateToCrawl(dt); break;
             case State.Hunt: UpdateHunt(dt); break;
         }
+
+        UpdateAnimSpeed();
     }
     
 
@@ -323,6 +338,7 @@ public class MonsterStalker : MonoBehaviour
         if (agent.isOnNavMesh) agent.isStopped = true;
 
         Play(standUpState);
+        if (monsterAudio != null) monsterAudio.PlayStandUp();
         if (next == AfterStandUp.Stand) onSurpriseStand.Invoke();
     }
 
@@ -355,7 +371,6 @@ public class MonsterStalker : MonoBehaviour
         
         if (unseenTimer >= lookAwayTime) BeginToCrawl();
     }
-    
 
     private void BeginFlee()
     {
@@ -367,6 +382,7 @@ public class MonsterStalker : MonoBehaviour
         agent.stoppingDistance = 0.2f;
 
         Vector3 away = FlatDirection(transform.position - target.position, -target.forward);
+        away = Quaternion.Euler(0f, Random.Range(-25f, 25f), 0f) * away;   
         Vector3 destination = transform.position + away * fleeRunDistance;
 
         if (NavMesh.SamplePosition(destination, out NavMeshHit hit, 6f, NavMesh.AllAreas))
@@ -432,7 +448,7 @@ public class MonsterStalker : MonoBehaviour
 
         agent.isStopped = false;
         agent.speed = runSpeed;
-        agent.stoppingDistance = defaultStoppingDistance;
+        agent.stoppingDistance = spreadAroundTarget ? 0.1f : defaultStoppingDistance;
         Play(runState);
     }
 
@@ -448,7 +464,7 @@ public class MonsterStalker : MonoBehaviour
         if (repathTimer <= 0f)
         {
             repathTimer = repathInterval;
-            if (agent.isOnNavMesh) agent.SetDestination(target.position);
+            if (agent.isOnNavMesh) agent.SetDestination(HuntDestination());
         }
 
         Vector3 flat = target.position - transform.position;
@@ -467,7 +483,20 @@ public class MonsterStalker : MonoBehaviour
         Play(attackState);
         onCaught.Invoke();
     }
-    
+
+    private Vector3 HuntDestination()
+    {
+        if (!spreadAroundTarget) return target.position;
+
+        Vector3 offset = Quaternion.Euler(0f, approachAngle, 0f) * Vector3.forward * (catchDistance * 0.6f);
+        Vector3 wanted = target.position + offset;
+
+        return NavMesh.SamplePosition(wanted, out NavMeshHit hit, 1.5f, NavMesh.AllAreas)
+            ? hit.position
+            : target.position;
+    }
+
+    // ---------- Служебное ----------
 
     private void FaceTarget(float dt)
     {
@@ -490,10 +519,35 @@ public class MonsterStalker : MonoBehaviour
 
     private void Play(string stateName)
     {
-        if (animator == null || string.IsNullOrEmpty(stateName) || stateName == currentAnim) return;
+        if (string.IsNullOrEmpty(stateName) || stateName == currentAnim) return;
 
         currentAnim = stateName;
+        UpdateGait(stateName);
+
+        if (animator == null) return;
+        if (stateName != runState && stateName != crawlState) animator.speed = 1f;   // не бег и не ползание: обычная скорость
         animator.CrossFadeInFixedTime(stateName, animFade);
+    }
+
+    /// <summary>Скорость анимации подгоняется под реальную скорость монстра, чтобы ноги не скользили.</summary>
+    private void UpdateAnimSpeed()
+    {
+        if (animator == null) return;
+        if (currentAnim != runState && currentAnim != crawlState) return;
+
+        float natural = currentAnim == crawlState ? crawlAnimNaturalSpeed : runAnimNaturalSpeed;
+        if (natural <= 0.01f) return;
+
+        animator.speed = Mathf.Clamp(agent.velocity.magnitude / natural, 0.5f, 1.8f);
+    }
+
+    private void UpdateGait(string stateName)
+    {
+        if (monsterAudio == null) return;
+
+        if (stateName == runState) monsterAudio.SetGait(MonsterAudio.Gait.Run);
+        else if (stateName == crawlState) monsterAudio.SetGait(MonsterAudio.Gait.Crawl);
+        else monsterAudio.SetGait(MonsterAudio.Gait.Idle);
     }
 
     private void OnDrawGizmosSelected()
