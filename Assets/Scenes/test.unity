@@ -1099,6 +1099,11 @@ PrefabInstance:
       propertyPath: m_Name
       value: monster_run
       objectReference: {fileID: 0}
+    - target: {fileID: 1710196765322996625, guid: 703c0d42b6b380f4aaa7708adb95b9e0,
+        type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 2066939862423367924, guid: 703c0d42b6b380f4aaa7708adb95b9e0,
         type: 3}
       propertyPath: target

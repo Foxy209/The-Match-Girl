@@ -61,39 +61,6 @@ AudioMixerGroupController:
   m_Mute: 0
   m_Solo: 0
   m_BypassEffects: 0
---- !u!243 &-2531037705141350347
-AudioMixerGroupController:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: Music
-  m_AudioMixer: {fileID: 24100000}
-  m_GroupID: 123b0d55ed977034fb4cab14861ce57c
-  m_Children: []
-  m_Volume: 9f59f40c372b3d44ea939448a9dbeb25
-  m_Pitch: 52a6d99e059842147800e64eb52112ef
-  m_Send: 00000000000000000000000000000000
-  m_Effects:
-  - {fileID: -744077400904059222}
-  m_UserColorIndex: 0
-  m_Mute: 0
-  m_Solo: 0
-  m_BypassEffects: 0
---- !u!244 &-744077400904059222
-AudioMixerEffectController:
-  m_ObjectHideFlags: 3
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: 
-  m_EffectID: be1a749d624d65245959738f12808a66
-  m_EffectName: Attenuation
-  m_MixLevel: 6cb691f7c743d1e4386556630ff7be8d
-  m_Parameters: []
-  m_SendTarget: {fileID: 0}
-  m_EnableWetMix: 0
-  m_Bypass: 0
 --- !u!241 &24100000
 AudioMixerController:
   m_ObjectHideFlags: 0
@@ -109,13 +76,22 @@ AudioMixerController:
   m_SuspendThreshold: -80
   m_EnableSuspend: 1
   m_UpdateMode: 0
-  m_ExposedParameters: []
+  m_ExposedParameters:
+  - guid: 8ad3ad37ddd6e5845bb7370548048c33
+    name: BGMVol
+  - guid: b1d639c75570dfe4596fd0a2d7b60e11
+    name: MasterVol
+  - guid: 197965e376708c244b1d708a0df5b4eb
+    name: SFXVol
+  - guid: 7397dcbbdf5c9c341a9be381d60bb7c4
+    name: UIVol
+  - guid: 57df207b02c0bfe4b9b67aab043eeb2f
+    name: VoiceVol
   m_AudioMixerGroupViews:
   - guids:
     - ca62bb7a34e40ac47b71a4f15f578e64
     - 03844eb49e127764ea32fd1ea20cf0c6
     - a8d3c97bf2b83d84484c4d0565b9b351
-    - 123b0d55ed977034fb4cab14861ce57c
     - 371569d08ffdcb04baeb1d8a3f1897d0
     - 918645c17268d534ebcceee09ff6f499
     name: View
@@ -134,7 +110,6 @@ AudioMixerGroupController:
   - {fileID: -4987534688884905190}
   - {fileID: 7363472137277000320}
   - {fileID: 8334097501127449993}
-  - {fileID: -2531037705141350347}
   - {fileID: 8693349605034836736}
   m_Volume: b1d639c75570dfe4596fd0a2d7b60e11
   m_Pitch: d30b533dc0f218f40a80a777e65cd8b2
